@@ -1,0 +1,629 @@
+@extends('layouts.main')
+
+@section('tab_title', 'Payments')
+@section('vpacademic_sidebar')
+@include('vp_academic.vpacademic_sidebar')
+@endsection
+
+@section('content')
+<!-- Content Wrapper -->
+<div id="content-wrapper" class="d-flex flex-column">
+
+    <!-- Main Content -->
+    <div id="content">
+
+        @include('layouts.topbar')
+
+        <div class="container-fluid">
+            @include('layouts.success-message')
+
+
+
+            <div class="d-sm-flex align-items-center justify-content-between mb-4">
+                <h1 class="h3 mb-0 text-gray-800">SHS Pending Enrollees</h1>
+
+            </div>
+
+            @php
+            use Illuminate\Support\Str;
+            @endphp <!-- Display Billings in Table -->
+            <div class="row justify-content-center mt-4">
+                <div class="col-md-12">
+                    <div class="card shadow mb-4">
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <input type="hidden" value="{{ $pendingEnrollments->first()->semester ?? '' }}" id="semester-hidden">
+                                <table class="table table-bordered" id="pendingTable">
+                                    <thead>
+                                        <tr>
+                                            <th>LRN</th>
+                                            <th>Student Name</th>
+                                            <th>School Year</th>
+                                            <th>Semester</th>
+                                            <th>Status</th>
+                                            <th>Initial Payment</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @forelse ($pendingEnrollments as $enrollment)
+                                        @php
+                                        $middleInitial = $enrollment->middle_name
+                                        ? strtoupper(substr($enrollment->middle_name, 0, 1)) . '.'
+                                        : '';
+                                        $formattedName = "{$enrollment->last_name}, {$enrollment->first_name} {$middleInitial}";
+                                        $formattedSem =
+                                        strtoupper($enrollment->semester) .
+                                        " S.Y. {$enrollment->school_year}";
+                                        $studentNumber = $enrollment->student->lrn_number;
+                                        @endphp
+                                        <input type="text" style="display: none;" value="{{ $enrollment->student->lrn_number }}" id="student{{ $enrollment->enrollment_id }}" />
+                                        <tr>
+
+                                            <td>{{ $enrollment->student->lrn_number }}</td>
+                                            <td>{{ $enrollment->full_name ?? 'N/A' }}</td>
+                                            <td>{{ $enrollment->school_year }}</td>
+                                            <td>{{ $enrollment->semester }}</td>
+                                            <td>{{ $enrollment->status }}</td>
+                                            <td>₱{{ number_format($enrollment->initial_payment, 2) }}</td>
+                                            <td class="text-center">
+                                                <!-- Summary Modal Trigger -->
+                                                <button type="button" class="btn btn-success btn-sm"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#summaryModal{{ $enrollment->enrollment_id }}">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+
+                                                <!-- Sumsmary Modal -->
+                                                <div class="modal fade" id="summaryModal{{ $enrollment->enrollment_id }}" tabindex="-1"
+                                                    aria-labelledby="summaryModalLabel{{ $enrollment->enrollment_id }}" aria-hidden="true">
+                                                    <div class="modal-dialog modal-dialog-centered modal-lg">
+                                                        <div class="modal-content shadow-lg rounded-3">
+                                                            <form id="submitForm">
+                                                                @csrf
+                                                                <div class="modal-header bg-primary text-white">
+                                                                    <h5 class="modal-title fw-bold" id="summaryModalLabel{{ $enrollment->enrollment_id  }}">Enrollment Summary</h5>
+                                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                                </div>
+
+                                                                <div class="modal-body px-4 py-3">
+                                                                    <!-- Student Info Section -->
+                                                                    <div class="border rounded p-3 mb-4">
+                                                                        <h6 class="text-primary fw-semibold mb-3">Student Information</h6>
+                                                                        @php
+                                                                        $middleInitial = $enrollment->middle_name
+                                                                        ? strtoupper(substr($enrollment->middle_name, 0, 1)) . '.'
+                                                                        : '';
+                                                                        $formattedName = "{$enrollment->last_name}, {$enrollment->first_name} {$middleInitial}";
+                                                                        $studentNumber = $enrollment->student_id;
+                                                                        @endphp
+
+                                                                        <input type="hidden" id="program-{{ $enrollment->enrollment_id  }}" value="{{ $enrollment->strand }}">
+                                                                        <div class="mb-2">
+                                                                            <strong>Name:</strong>
+                                                                            <span id="studentName{{ $enrollment->enrollment_id  }}">{{ $formattedName }}</span>
+                                                                        </div>
+                                                                        <div class="mb-2">
+                                                                            <strong>Semester:</strong>
+                                                                            <span id="semesterText">{{ $formattedSem }}</span>
+                                                                        </div>
+                                                                        <div class="mb-2">
+                                                                            <strong>Initial Payment:</strong>
+                                                                            ₱<span id="initialPayment{{ $enrollment->enrollment_id  }}">{{ number_format($enrollment->initial_payment, 2) }}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                    <!-- mode of payment section -->
+                                                                    <div class="">
+                                                                        <span class="me-3">Mode of Payment</span>
+
+                                                                        <div class="col-md-6 d-flex align-items-center">
+                                                                            <div class="form-check me-3">
+                                                                                <input class="form-check-input" type="radio" id="cash" name="payment_method" value="CASH">
+                                                                                <label class="form-check-label" for="cash">Cash</label>
+                                                                            </div>
+                                                                            <div class="form-check">
+                                                                                <input class="form-check-input" type="radio" id="online" name="payment_method" value="ONLINE">
+                                                                                <label class="form-check-label" for="online">Online</label>
+                                                                            </div>
+                                                                        </div>
+                                                                        <input type="text" name="ref_number" class="form-control mt-2 @error('ref_number') is-invalid @enderror"
+                                                                            id="refNumber{{ $enrollment->enrollment_id  }}" placeholder="Reference Number" disabled>
+                                                                    </div>
+                                                                    <!-- Confirmation Input Section -->
+                                                                    <div class="border rounded p-3 mb-4">
+                                                                        <h6 class="text-success fw-semibold mb-3">Confirmation Details</h6>
+                                                                        <div class="mb-3">
+                                                                            <label for="or_number{{ $enrollment->enrollment_id  }}" class="form-label">OR Number</label>
+                                                                            <input type="text" name="or_number" class="form-control" id="or_number{{ $enrollment->enrollment_id  }}"
+                                                                                placeholder="Enter OR Number" required>
+                                                                        </div>
+
+                                                                        <div class="mb-3">
+                                                                            <label for="remarks{{ $enrollment->enrollment_id  }}" class="form-label">Remarks</label>
+                                                                            <input name="remarks" type="text" class="form-control" id="remarks{{ $enrollment->enrollment_id }}"
+                                                                                placeholder="Enter any remarks"></input>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+
+                                                                <div class="modal-footer bg-light">
+                                                                    <button type="button" class="btn btn-success w-100 py-2 fw-bold" onclick="submitConfirmation({{ $enrollment->enrollment_id }})">
+                                                                        Submit & Confirm
+                                                                    </button>
+
+                                                                    <button type="button" class="btn btn-secondary w-100 py-2 mt-2" data-bs-dismiss="modal">Cancel</button>
+                                                                </div>
+                                                            </form>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <script>
+                                                    document.querySelectorAll('input[name="payment_method"]').forEach(function(radio) {
+                                                        radio.addEventListener('change', function() {
+                                                            const refNumberInput = document.getElementById('refNumber{{ $enrollment->enrollment_id  }}');
+                                                            const orNumberInput = document.getElementById('or_number{{ $enrollment->enrollment_id  }}');
+                                                            // const remarksInput = document.getElementById('remarks');
+                                                            if (this.value === 'ONLINE') {
+                                                                refNumberInput.disabled = false;
+                                                                refNumberInput.required = true;
+                                                                orNumberInput.disabled = true;
+                                                                orNumberInput.required = false;
+                                                                // remarksInput.disabled = true;
+                                                                // remarksInput.required = false;
+                                                            } else {
+                                                                refNumberInput.disabled = true;
+                                                                refNumberInput.required = false;
+                                                                refNumberInput.value = '';
+                                                                orNumberInput.disabled = false;
+                                                                orNumberInput.required = true;
+                                                                // remarksInput.disabled = false;
+                                                                // remarksInput.required = true;
+                                                            }
+                                                        });
+                                                    });
+                                                </script>
+                                                <script>
+                                                    function handleSubmitAndPrint(enrollmentId) {
+
+
+
+                                                        const form = document.getElementById(`submitForm`);
+                                                        const paymentMethod = document.querySelector('input[name="payment_method"]:checked')?.value;
+                                                        if (paymentMethod === "ONLINE") {
+                                                            return;
+                                                        }
+                                                        // Get OR number
+                                                        const orInput = document.getElementById(`or_number${enrollmentId}`);
+                                                        const orNumber = orInput.value.trim();
+
+                                                        // Clear any previous error popup
+                                                        const existingError = document.getElementById('js-error-alert');
+                                                        if (existingError) existingError.remove();
+
+                                                        // Validate OR number presence
+                                                        if (orNumber === "") {
+                                                            showErrorMessage("OR Number cannot be blank.");
+                                                            return;
+                                                        }
+
+
+                                                        // SAFELY get data using ID-based spans
+                                                        const studentName = document.getElementById(`studentName${enrollmentId}`).textContent.trim();
+                                                        const amountText = document.getElementById(`initialPayment${enrollmentId}`).textContent.trim();
+                                                        const amount = parseFloat(amountText.replace(/[^\d.-]/g, ''));
+                                                        const program = document.getElementById(`program-${enrollmentId}`).value;
+                                                        const studentLrn = document.getElementById(`student${enrollmentId}`).value;
+                                                        console.log("remarks: ", studentLrn);
+
+                                                        // Fill in hidden fields for receipt
+                                                        document.getElementById('studentName').value = studentName;
+                                                        document.getElementById('amount').value = amount;
+                                                        document.getElementById('remarks').value = remarks;
+                                                        document.getElementById('program').value = program;
+                                                        document.getElementById('student').value = studentLrn;
+
+                                                        // Print the receipt
+                                                        printReceipt();
+
+
+
+
+                                                        // return false;
+                                                    }
+
+                                                    function showErrorMessage(message) {
+                                                        const existing = document.getElementById('js-error-alert');
+                                                        if (existing) existing.remove();
+
+                                                        const alert = document.createElement('div');
+                                                        alert.className = 'popup-alert fadeDownIn shadow rounded-lg p-4';
+                                                        alert.id = 'js-error-alert';
+                                                        alert.style.backgroundColor = '#dc3545';
+                                                        alert.style.color = '#fff';
+                                                        alert.innerHTML = `
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="fw-semibold fs-6">
+                    ${message}
+                    <i class="fas fa-exclamation-circle ms-1"></i>
+                </span>
+            </div>
+        `;
+                                                        document.body.appendChild(alert);
+
+                                                        setTimeout(() => {
+                                                            alert.classList.remove('fadeDownIn');
+                                                            alert.classList.add('fadeOut');
+                                                            setTimeout(() => alert.remove(), 400);
+                                                        }, 3000);
+                                                    }
+                                                </script>
+
+                                            </td>
+                                        </tr>
+
+                                        @empty
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+            <input type="hidden" id="studentName">
+            <input type="hidden" id="amount">
+            <input type="hidden" id="remarks">
+            <input type="hidden" id="program">
+            <input type="hidden" id="student">
+
+            <div id="printableReceipt" style="display: none;">
+                <div
+                    style="width: 100%; font-family: Arial, sans-serif; text-align: left; position: relative; font-size: larger; line-height: 1.8;">
+                    <!-- Date in Words -->
+                    <div style="text-align: left; font-size: 20px; margin-bottom: 50px;">
+                        <span id="receiptDate"></span>
+                    </div>
+
+                    <!-- Name -->
+                    <div style="text-align: left; font-size: 22px; font-weight: bold; margin-bottom: 50px;">
+                        <span id="receiptStudentName"></span>
+                    </div>
+
+                    <!-- Amount in Words -->
+                    <div style="text-align: left; font-size: 20px; margin-bottom: 50px;">
+                        <span id="receiptAmountWords"></span>
+                    </div>
+
+                    <!-- Amount in Numbers -->
+                    <div style="text-align: left; font-size: 20px; margin-bottom: 50px;">
+                        ₱<span id="receiptAmount"></span>
+                    </div>
+
+                    <!-- Remarks -->
+                    <div style="text-align: left; font-size: 20px; margin-bottom: 50px;">
+                        <span id="receiptRemarks"></span>
+                    </div>
+                </div>
+            </div>
+
+            <script>
+                function printReceipt() {
+                    // Convert date to words
+                    function getDateInWords(date) {
+                        const months = [
+                            "January", "February", "March", "April", "May", "June",
+                            "July", "August", "September", "October", "November", "December"
+                        ];
+                        const day = date.getDate();
+                        const month = months[date.getMonth()];
+                        const year = date.getFullYear();
+                        return `${month} ${day}, ${year}`;
+                    }
+                    const studentNumber = document.getElementById('student').value;
+                    console.log("number: ", studentNumber);
+                    // Populate the receipt fields
+                    const currentDate = new Date();
+                    document.getElementById('receiptDate').innerText = getDateInWords(currentDate);
+                    const name = document.getElementById('studentName').value;
+                    document.getElementById('receiptStudentName').innerText = document.getElementById('studentName').value;
+
+                    const amount = parseFloat(document.getElementById('amount').value);
+                    document.getElementById('receiptAmount').innerText = amount.toFixed(2);
+                    document.getElementById('receiptAmountWords').innerText = convertAmountToWords(amount);
+                    const remarks = document.getElementById('remarks').value;
+                    document.getElementById('receiptRemarks').innerText = document.getElementById('remarks').value;
+                    const schoolYear = document.getElementById('semesterText').textContent;
+                    const program = document.getElementById('program').value;
+
+                    createCustomPDF({
+                        program: program,
+                        name: name,
+                        amount: amount,
+                        // remarks: remarks ?? '',
+                        date: getDateInWords(currentDate),
+                        schoolYear: schoolYear,
+                        student_number: studentNumber
+                    })
+                }
+                a
+
+                function createCustomPDF(data) {
+                    console.log(data);
+                    const {
+                        jsPDF
+                    } = window.jspdf;
+                    const cashier = @json(auth()->user()->name).toUpperCase();
+                    const inToPt = (inch) => inch * 72;
+
+                    const pdfWidth = inToPt(6.5);
+                    const pdfHeight = inToPt(8.9);
+
+                    const semester = document.getElementById('semester-hidden').value;
+                    const LEFT_INDENT = 15;
+                    const pdf = new jsPDF({
+                        unit: 'pt',
+                        format: [pdfWidth, pdfHeight]
+                    });
+
+                    const {
+                        program,
+                        student_number = '',
+                        name = '',
+                        amount = 0,
+                        // remarks = '',
+                        date = '',
+                        schoolYear = ''
+                    } = data;
+                    // console.log(remarks);
+                    const formattedSemesterAndSY = `${schoolYear.replace("Y. ", "Y.\n")}`;
+
+
+                    pdf.setFontSize(10);
+                    pdf.text(String(student_number), inToPt(2.2), 80);
+
+
+                    pdf.text(String(date), LEFT_INDENT, 85);
+
+
+                    pdf.setFontSize(10);
+                    pdf.setFont("helvetica", "bold");
+                    pdf.text(String(name).toLocaleUpperCase(), LEFT_INDENT + 10, 105);
+
+                    pdf.setFontSize(10);
+                    pdf.setFont("helvetica", "normal");
+                    pdf.text(String(program).toLocaleUpperCase(), LEFT_INDENT + 10, 120);
+
+                    pdf.setFontSize(10);
+                    pdf.text(String(convertAmountToWords(amount) + ' PESOS ONLY').toUpperCase(), LEFT_INDENT, 155);
+
+                    pdf.setFontSize(12);
+                    pdf.text('PHP ' + String(amount.toFixed(2)), LEFT_INDENT + 10, 180);
+
+                    pdf.setFontSize(10);
+                    pdf.text(String("Initial Payment").toUpperCase(), LEFT_INDENT + 10, 340);
+                    pdf.setFontSize(10)
+                    // pdf.text(String(semester), 0, 340);
+                    pdf.text(String(`${formattedSemesterAndSY}`), LEFT_INDENT + 10, 350);
+
+                    // pdf.setTextColor(0, 0, 0);
+                    //  pdf.setFontSize(12);
+                    // pdf.text(String("Initial Payment"), pdfWidth - 170, pdfHeight - 120);
+
+                    pdf.setFontSize(10);
+                    pdf.text(String(cashier).toLocaleLowerCase(), inToPt(2.0), 400);
+
+
+
+                    const blobURL = pdf.output('bloburl');
+                    const iframe = document.createElement('iframe');
+                    iframe.style.display = 'none';
+                    iframe.src = blobURL;
+                    document.body.appendChild(iframe);
+
+                    iframe.onload = function() {
+                        iframe.contentWindow.focus();
+                        iframe.contentWindow.print();
+                    };
+                }
+
+
+                function convertAmountToWords(amount) {
+                    const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+                    const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+                    const teens = ["Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen",
+                        "Nineteen"
+                    ];
+
+                    if (amount === 0) return "Zero";
+
+                    let words = "";
+                    let num = Math.floor(amount);
+                    let cents = Math.round((amount - num) * 100);
+
+                    if (num >= 1000) {
+                        words += ones[Math.floor(num / 1000)] + " Thousand ";
+                        num %= 1000;
+                    }
+
+                    if (num >= 100) {
+                        words += ones[Math.floor(num / 100)] + " Hundred ";
+                        num %= 100;
+                    }
+
+                    if (num >= 20) {
+                        words += tens[Math.floor(num / 10)] + " ";
+                        num %= 10;
+                    } else if (num >= 10) {
+                        words += teens[num - 10] + " ";
+                        num = 0;
+                    }
+
+                    if (num > 0) {
+                        words += ones[num] + " ";
+                    }
+
+                    if (cents > 0) {
+                        words += "and " + cents + " Centavos";
+                    }
+
+                    return words.trim();
+                }
+            </script>
+
+
+
+            <!-- Optional CSS -->
+            <style>
+                #printableReceipt {
+                    font-size: 24px !important;
+                    /* Base font size much larger */
+                }
+
+                #printableReceipt h3 {
+                    text-align: center;
+                    margin-bottom: 30px;
+                    font-size: 28px !important;
+                    font-weight: bold;
+                }
+
+                #printableReceipt p {
+                    margin: 10px 0;
+                    font-size: 24px !important;
+                    line-height: 1.5;
+                }
+
+                #printableReceipt div {
+                    font-size: 24px !important;
+                    margin-bottom: 25px !important;
+                }
+
+                #receiptDate,
+                #receiptStudentName,
+                #receiptSchoolYear,
+                #receiptRemarks,
+                #receiptAmountWords,
+                #receiptAmount {
+                    font-size: 24px !important;
+                }
+
+                #receiptStudentName {
+                    font-size: 26px !important;
+                    font-weight: bold;
+                }
+            </style>
+            <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    const searchInput = document.getElementById('searchStudent');
+                    const suggestionsList = document.getElementById('searchSuggestions');
+                    const studentNameInput = document.getElementById('studentName');
+                    const balanceDueInput = document.getElementById('balanceDue');
+
+                    searchInput.addEventListener('input', function() {
+                        const query = this.value;
+
+                        if (query.length >= 2) {
+                            fetch(`/api/search-students?query=${query}`)
+                                .then(response => response.json())
+                                .then(data => {
+                                    suggestionsList.innerHTML = '';
+                                    data.forEach(student => {
+                                        const suggestion = document.createElement('li');
+                                        suggestion.className = 'list-group-item list-group-item-action';
+                                        suggestion.textContent =
+                                            `${student.student_id} - ${student.full_name}`;
+                                        suggestion.addEventListener('click', function() {
+                                            studentNameInput.value = student.full_name;
+                                            balanceDueInput.value = student.balance_due;
+                                            searchInput.value = student.student_id;
+                                            suggestionsList.innerHTML = '';
+                                        });
+                                        suggestionsList.appendChild(suggestion);
+                                    });
+                                });
+                        } else {
+                            suggestionsList.innerHTML = '';
+                        }
+                    });
+
+                    // Hide suggestions when clicking outside
+                    document.addEventListener('click', function(event) {
+                        if (!suggestionsList.contains(event.target) && event.target !== searchInput) {
+                            suggestionsList.innerHTML = '';
+                        }
+                    });
+                });
+            </script>
+            <script>
+                function submitConfirmation(enrollmentId) {
+                    const paymentMethod = document.querySelector(`input[name="payment_method"]:checked`)?.value;
+                    // const refNumber = document.getElementById(`refNumber${enrollmentId}`).value;
+                    const orNumber = document.getElementById(`or_number${enrollmentId}`).value;
+                    const remarks = document.getElementById(`remarks${enrollmentId}`).value;
+                    const lrn = document.getElementById(`student${enrollmentId}`).value;
+                    console.log(`student-${enrollmentId}`);
+                    if (!paymentMethod) {
+                        alert('Please select a payment method.');
+                        return;
+                    }
+
+                    if (!orNumber && paymentMethod === "CASH") {
+                        alert('Please enter the OR number.');
+                        return;
+                    }
+
+                    $.ajax({
+                        url: `/cashier/confirm/shs/${enrollmentId}`,
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        },
+                        data: {
+                            payment_method: paymentMethod,
+                            ref_number: null,
+                            or_number: orNumber,
+                            remarks: remarks
+                        },
+                        success: function(response) {
+                            // $_SESSION('success',);
+                            $('#ajax-success').removeClass('d-none').html('Enrollment confirmed successfully!');
+                            $(`#summaryModal${enrollmentId}`).modal('hide');
+                            handleSubmitAndPrint(enrollmentId);
+
+                        },
+                        error: function(xhr) {
+                            console.error(xhr);
+                            alert('An error occurred while confirming enrollment.');
+                        }
+                    });
+                }
+            </script>
+
+        </div>
+
+    </div>
+    <!-- End Page Content -->
+
+    @include('layouts.footer')
+
+</div>
+<!-- End of Content Wrapper -->
+@endsection
+
+@section('scripts')
+<script src="{{ asset('js/datatables.js') }}"></script>
+
+<!-- DataTables JS -->
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script>
+    $(document).ready(function() {
+        $('#pendingTable').DataTable({
+            responsive: true,
+            pageLength: 10
+        });
+    });
+</script>
+
+
+@endsection
